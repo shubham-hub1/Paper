@@ -1,0 +1,397 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Content-Adaptive Video Steganography Using\\Syndrome-Trellis Codes and AES-256-GCM}
+
+\author{\IEEEauthorblockN{Shubham Jha}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{NIT Agartala}\\
+Tripura, India \\
+shubhamjhaofficial0542@gmail.com}
+\and
+\IEEEauthorblockN{Priyanka Biswas}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{NIT Agartala}\\
+Tripura, India \\
+priyankacse@ieee.org}
+\and
+\IEEEauthorblockN{Nirmalya Kar}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{NIT Agartala}\\
+Tripura, India \\
+nirmalya@ieee.org}}
+
+\maketitle
+
+\begin{abstract}
+Adaptive steganography for video usually reuses image cost functions frame by frame, ignoring the temporal statistics that video steganalyzers exploit. This paper proposes a content-adaptive cost that multiplies the HILL texture cost by a motion discount and a static-pixel penalty. The cost is minimized with Syndrome-Trellis Codes (STC), and each change is realized as $\pm1$ matching in the luma plane. The payload is protected by AES-256-GCM under a scrypt and HKDF key schedule that derives the encryption key, the embedding path and a header locator from one passphrase; because header and ciphertext are bound, tampering or a wrong key is detected. On 20 Xiph CIF sequences (381 clips), against a 1372-D spatio-temporal SPAM detector with an FLD ensemble, the proposed cost outperforms the standard costs HILL, WOW and S-UNIWARD applied frame by frame: at 0.1~bpp it raises the detection error $P_E$ to 0.373, from 0.328, 0.296 and 0.303 (0.241 for uniform costs). Per-video Wilcoxon tests confirm the gain over WOW and S-UNIWARD at every payload ($p<0.02$). On static scenes the image costs are barely harder to detect than uniform embedding, whereas the proposed cost improves $P_E$ over HILL by about 0.10. It also reduces static-region temporal flicker by 31--45$\times$ relative to the image costs, while keeping 63.8~dB luma PSNR, SSIM 0.9999 and unchanged VMAF.
+\end{abstract}
+
+\begin{IEEEkeywords}
+video steganography, syndrome-trellis codes, adaptive embedding cost, steganalysis, authenticated encryption
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+Cryptography hides the content of a message; steganography hides the fact that a message is being sent at all. This matters whenever the mere presence of encrypted traffic attracts attention or is itself restricted. The sender makes small changes to an innocent-looking cover object so that the result, the stego object, carries the message, and the goal is that an observer who inspects it cannot decide whether anything was embedded. Digital video is an attractive cover. It is exchanged in large volumes, so one more file is unremarkable, and it offers far more samples than an image: ten seconds of 1080p video at 30 frames per second contain over 600 million luma samples, enough to carry several megabytes at a payload of only 0.1 bit per pixel (bpp).
+
+Modern steganography separates two problems. A cost function assigns to every sample the price of changing it, and a coder embeds the message while minimizing the total cost. Syndrome-Trellis Codes (STC)~\cite{filler2011stc} solve the coding problem close to the rate--distortion bound for any additive cost. Security therefore rests on the cost function, which must tell the coder which samples are safe to change. The best-known costs, WOW~\cite{holub2012wow}, S-UNIWARD~\cite{holub2014uniward} and HILL~\cite{li2014hill}, share one principle: changes are cheap in textured, noisy regions, where they are hard to model, and expensive in smooth regions.
+
+These costs were designed for still images, and the usual way to apply them to video is frame by frame. This ignores the third dimension. Consecutive frames are strongly correlated, and in the static parts of a scene they are almost identical. An image cost cannot see that a textured background which never moves is a poor hiding place: $\pm1$ noise added there appears directly in the frame difference, a signal that is otherwise close to zero and that temporal steganalysis exploits~\cite{budhia2006temporal}. In moving regions the frame difference is already large and irregular, so the same change is masked. The experiments in this paper confirm that this weakness is real: on static scenes, frame-wise HILL, WOW and S-UNIWARD are barely harder to detect than non-adaptive embedding.
+
+\begin{table*}[!t]
+\caption{Summary of related work.}
+\label{tab:related}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}p{0.2\textwidth}p{0.77\textwidth}@{}}
+\toprule
+Work & Main idea \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Coding and cost functions}} \\
+STC~\cite{filler2011stc} & Message is the syndrome of the stego bits; Viterbi search finds the minimum-cost stego near the rate--distortion bound \\
+WOW~\cite{holub2012wow} & Directional wavelet filters; a pixel is cheap only if it is hard to predict in every direction \\
+S-UNIWARD~\cite{holub2014uniward} & Cost is the sum of relative changes of wavelet coefficients \\
+HILL~\cite{li2014hill} & One high-pass and two low-pass filters spread low costs over textured regions \\
+GMAN~\cite{huang2024gman} & Embedding costs learned by a generator trained against several steganalysis networks \\
+LSB matching~\cite{mielikainen2006lsb} & $\pm1$ changes instead of bit replacement, avoiding its structural asymmetry \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Video steganography}} \\
+Cao \emph{et al.}~\cite{cao2011mv} & Embeds by perturbing motion estimation inside the encoder \\
+DDCA~\cite{chen2022ddca} & Cost from the distortion drift that a change causes in later blocks and frames, in the H.264 transform domain, with STC \\
+Li \emph{et al.}~\cite{li2023mvcost} & Three principles for assigning motion-vector embedding costs, combined into one distortion function \\
+Yang \emph{et al.}~\cite{yang2023hevc} & Adaptive HEVC steganography with distortion compensation optimization \\
+Li \emph{et al.}~\cite{li2025hevcmv} & HEVC steganography that embeds in the motion-vector prediction index and motion-vector difference \\
+LF-VSN~\cite{mou2023lfvsn} & Invertible neural network hides one or more secret videos in a cover video \\
+Survey~\cite{lachner2026survey} & Lachner and B\"ohme review trends, pitfalls and recommendations in video steganography \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Steganalysis}} \\
+SPAM~\cite{pevny2010spam} & Markov transition probabilities of neighboring pixel differences (686 features) \\
+Rich models~\cite{fridrich2012rich} & Union of many submodels of noise residuals \\
+FLD ensemble~\cite{kodovsky2012ensemble} & Many FLD base learners on random feature subspaces, fused by voting \\
+SRNet~\cite{boroumand2019srnet} & Deep residual network trained end to end \\
+Budhia \emph{et al.}~\cite{budhia2006temporal} & Uses the redundancy between frames to expose embedding noise \\
+Wang \emph{et al.}~\cite{wang2014mvsteganalysis} & Detects motion-vector embedding by adding or subtracting one from each vector \\
+Dai \emph{et al.}~\cite{dai2024pu} & CNN steganalysis of HEVC video using prediction-unit maps and a multi-scale residual network \\
+Ker \emph{et al.}~\cite{ker2013real} & Detectors transfer poorly across cover sources (cover-source mismatch) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+This paper therefore extends an image cost with two temporal terms computed from the local frame-to-frame activity. A motion discount lowers the cost where the content moves, and a static-pixel penalty raises it where nothing changes between frames. Both are multiplicative factors on HILL, need no motion estimation, and leave the coder and receiver unchanged.
+
+A deployable system also needs confidentiality, integrity and key management, which many schemes leave unspecified or provide without authentication. This paper specifies the complete pipeline: one passphrase yields the encryption key, the embedding path and the header locator, and authenticated encryption guarantees that the receiver obtains either the exact original file or an explicit failure.
+
+This paper makes four contributions:
+\begin{enumerate}
+\item a spatio-temporal cost that multiplies the HILL texture cost by a motion discount and a static-pixel penalty;
+\item a complete keyed pipeline: STC with $\pm1$ matching, a key-seeded embedding path, and a masked header that lets the receiver recover the payload from the passphrase;
+\item authenticated payload protection with AES-256-GCM and a scrypt + HKDF key schedule that binds header and ciphertext;
+\item an evaluation on 20 standard sequences against the standard costs HILL, WOW and S-UNIWARD under identical coding, payload and detector, covering fidelity, an ablation of each cost component, steganalysis under two protocols with per-video significance tests, and a comparison with published video schemes.
+\end{enumerate}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describes the key schedule, the proposed cost and the embedding pipeline. Section~\ref{sec:setup} gives the experimental setup, and Section~\ref{sec:results} reports fidelity, ablation and steganalysis results. Section~\ref{sec:future} outlines future work, and Section~\ref{sec:concl} concludes.
+
+%=====================================================================
+\section{Related Work}
+\label{sec:related}
+Table~\ref{tab:related} summarizes related work.
+
+Video schemes embed in pixels, quantized DCT coefficients, motion vectors or prediction modes. Compressed-domain schemes survive distribution but must handle codec drift; pixel-domain schemes, including the proposed one, allow the richest cost models but need lossless storage. Recent work has concentrated on compressed-domain costs~\cite{chen2022ddca,li2023mvcost,yang2023hevc,li2025hevcmv}, compressed-domain CNN steganalysis~\cite{dai2024pu}, learned image costs~\cite{huang2024gman} and deep-learning video hiding~\cite{mou2023lfvsn}; see~\cite{lachner2026survey} for a recent survey. The gap addressed here is that the standard costs are image costs with no temporal term, while video steganalysis already uses the redundancy between frames.
+
+%=====================================================================
+\section{Proposed Method}
+\label{sec:method}
+Fig.~\ref{fig:arch} shows the sender and receiver pipelines. An encrypted packet is embedded with STC into the luma plane of frames $1,\dots,K$; a 28-byte header is embedded in frame~0.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/architecture.pdf}
+\caption{Architecture of the proposed system. Top three rows (sender): the file is compressed and encrypted with AES-256-GCM; keys derived from one passphrase give the encryption key, the header locator and the embedding path; the packet is embedded with STC under the proposed cost $\rho$ and stored as lossless FFV1. Bottom row (receiver, right to left): with the same passphrase, the receiver reads the header from frame~0, derives the same keys and path, computes the STC syndrome without the costs, and decrypts; any modification or a wrong passphrase is rejected.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Key Schedule and Payload Protection}
+A locator key is derived with scrypt~\cite{rfc7914} under a fixed public salt; it only locates and masks the header. A master key is derived with scrypt ($N{=}2^{15}$, $r{=}8$, $p{=}1$) under a random 16-byte salt, and HKDF-SHA256~\cite{rfc5869} expands it into a 256-bit AES key and a 256-bit path seed. The file is compressed with zlib (kept only if smaller) and encrypted with AES-256-GCM~\cite{nist80038d} under a random 96-bit nonce, giving the packet nonce $\|$ ciphertext $\|$ tag. The header is passed to GCM as associated data, so any change to header or packet fails authentication.
+
+\subsection{Frame Layout and Header}
+The header (magic, version, STC height, salt, packet length and frame count $K$; 28 bytes) is XOR-masked with SHAKE-256 of the locator key and embedded by STC at rate $1/64$ into 14{,}336 pixels of frame~0 selected by a locator-seeded permutation. The packet occupies frames $1,\dots,K$, where
+\begin{equation}
+K = \left\lceil \frac{8\,|\mathrm{packet}|}{\alpha\, W H} \right\rceil
+\end{equation}
+keeps the relative payload at or below $\alpha$ bits per luma pixel. The luma samples of these frames are processed in groups of about $8\times10^6$ pixels, each visited in a pseudo-random order seeded by SHA-256 of the path seed and the group index, which bounds memory for videos of any length.
+
+\subsection{Spatio-Temporal Cost}
+The spatial term is HILL~\cite{li2014hill}:
+\begin{equation}
+\rho^{\mathrm{H}}_t = \mathcal{L}_{15}\!\left(\frac{1}{\mathcal{L}_{3}\left(|Y_t * K_B|\right) + \varepsilon}\right),
+\end{equation}
+where $K_B$ is the $3{\times}3$ KB high-pass kernel and $\mathcal{L}_n$ an $n{\times}n$ mean filter. With temporal activity $T_t = \mathcal{L}_{7}(|Y_t - Y_{t-1}|)$, the proposed cost is
+\begin{equation}
+\rho_t = \rho^{\mathrm{H}}_t \cdot \frac{1 + \gamma\, e^{-T_t/\tau}}{1 + \beta\, T_t/\overline{T_t}} .
+\label{eq:cost}
+\end{equation}
+The denominator discounts moving pixels: with $\beta{=}1$ a pixel of average activity costs half as much. The numerator penalizes static pixels: $e^{-T/\tau}\approx1$ where a pixel does not change, so with $\gamma{=}10$ and $\tau{=}1$ static pixels cost up to $11\times$ more. $\gamma{=}0$ removes the penalty and $\beta{=}\gamma{=}0$ reduces~(\ref{eq:cost}) to frame-wise HILL. The default is $\gamma{=}10$.
+
+\subsection{Embedding and Extraction}
+The permuted LSBs, costs and packet bits are passed to a binary STC with constraint height $h{=}10$; arbitrary rates use variable block widths, and long covers are split into segments of at most 98{,}304 samples. Each flipped LSB is applied as $+1$ or $-1$ with equal probability ($+1$ at 0, $-1$ at 255), and the result is written as lossless FFV1~\cite{rfc9043} with chroma and audio unchanged. The receiver derives the locator key, reads and unmasks the header, derives the AES key and path seed from the stored salt, and recovers the packet as the syndrome $\mathbf{m}=\mathbf{H}\mathbf{y}$; no costs are needed. The file is returned only if the GCM tag verifies.
+
+%=====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+The experiments use uncompressed CIF ($352{\times}288$, 4:2:0) sequences from the Xiph.org collection~\cite{xiph}. All methods share the same encryption, STC ($h{=}10$) and $\pm1$ embedding and differ only in the cost: \emph{Uniform} ($\rho{=}1$); the standard image costs \emph{HILL}~\cite{li2014hill}, \emph{WOW}~\cite{holub2012wow} and \emph{S-UNIWARD}~\cite{holub2014uniward}, applied frame by frame; \emph{Adaptive} $\gamma{=}0$ (texture + motion); and the \emph{Proposed} cost ($\gamma{=}10$). WOW and S-UNIWARD were reimplemented from their published design: three directional Daubechies-8 wavelet residuals, H\"older aggregation with $p{=}{-1}$ for WOW, and $\sigma{=}1$ for S-UNIWARD.
+
+\textit{Fidelity.} Six sequences (akiyo, coastguard, foreman, hall\_monitor, mobile, news) are used with 30 payload frames each at $\alpha\in\{0.05,0.1,0.2,0.4\}$~bpp. The reported metrics are luma PSNR (pooled over frames), mean SSIM~\cite{wang2004ssim}, VMAF~\cite{vmaf}, the FFV1 file-size increase, and \emph{static flicker}: the mean $|\Delta S-\Delta C|$ of stego and cover frame differences over pixels whose smoothed cover difference is below 0.5.
+
+\textit{Steganalysis.} Twenty sequences\footnote{akiyo, bowing, bus, coastguard, container, deadline, flower, football, foreman, hall\_monitor, mobile, mother\_daughter, news, paris, sign\_irene, silent, stefan, students, tempete, waterfall.} are cut into 11-frame clips (at most 20 per sequence), giving 381 clips and 3{,}810 payload frames. Each clip is embedded at full capacity per method and $\alpha\in\{0.1,0.2,0.4\}$ with a fresh key and message. Each frame is described by spatial SPAM-686~\cite{pevny2010spam} plus SPAM-686 computed on the clipped frame difference (1372-D) and classified by an FLD ensemble~\cite{kodovsky2012ensemble} (51 learners, 300-D subspaces). The detection error is $P_E=\min\frac{1}{2}(P_{FA}+P_{MD})$ over thresholds on held-out data under two protocols: a random 50/50 \emph{clip split} (5 repeats) and \emph{leave-one-video-out} (LOVO, 20 folds). A cover-versus-cover null test yields $P_E{=}0.5$ under both.
+
+%=====================================================================
+\section{Results}
+\label{sec:results}
+
+All embeddings are visually lossless (Table~\ref{tab:fid}): mean SSIM is at least 0.9993 for every method and payload, and VMAF differs by less than 0.05 between methods. Since every change is $\pm1$, $\mathrm{PSNR}=48.13-10\log_{10}(\text{change rate})$, so adaptive costs, which make more but safer changes, have lower PSNR by design. The methods differ most in \emph{where} they change pixels. At 0.1~bpp only 5.5\% of the proposed method's changes fall in the flattest half of pixels, against 50\% for Uniform and 6--14\% for the image costs. Static flicker is 0.0017, against 0.051, 0.074 and 0.056 for HILL, WOW and S-UNIWARD: being frame-wise, the image costs readily change textured backgrounds that never move.
+
+\begin{table}[!t]
+\caption{Fidelity (mean of 6 sequences, 30 payload frames each). Flat: share of changes in the flattest half of pixels. Flicker: static-region flicker. $\Delta$size: FFV1 file growth.}
+\label{tab:fid}
+\centering
+\setlength{\tabcolsep}{3.0pt}
+\footnotesize
+\begin{tabular}{@{}lcc|cccc@{}}
+\toprule
+ & \multicolumn{2}{c|}{PSNR (dB)} & \multicolumn{4}{c}{at $\alpha=0.1$~bpp} \\
+Method & 0.1 & 0.4 & VMAF & Flat & Flicker & $\Delta$size \\
+\midrule
+Uniform~\cite{mielikainen2006lsb}              & 66.33 & 58.65 & 99.19 & 50.0\% & 0.0304 & 0.19\% \\
+HILL~\cite{li2014hill}                 & 64.93 & 57.89 & 99.18 & 14.4\% & 0.0513 & 0.07\% \\
+WOW~\cite{holub2012wow}                  & 64.36 & 57.59 & 99.17 & 6.4\%  & 0.0741 & 0.07\% \\
+S-UNIWARD~\cite{holub2014uniward}            & 65.38 & 58.21 & 99.18 & 13.6\% & 0.0555 & 0.09\% \\
+Adapt., $\gamma{=}0$ & 64.15 & 57.34 & 99.17 & 6.1\%  & 0.0234 & 0.06\% \\
+Proposed             & 63.77 & 56.89 & 99.17 & \textbf{5.5\%} & \textbf{0.0017} & 0.07\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To isolate the two temporal terms, each is varied while the other is held fixed. Without the penalty ($\gamma{=}0$), foreman, which has camera shake, places changes on its few static textured pixels; its flicker at 0.1~bpp is 0.128, $4\times$ that of uniform embedding (Table~\ref{tab:gamma}). $\gamma\ge5$ removes almost all static flicker at a cost of 0.3--0.7~dB PSNR; beyond $\gamma{=}10$, flicker falls little further while PSNR keeps dropping.
+
+\begin{table}[!t]
+\caption{Effect of $\gamma$ (mean of 6 sequences; foreman separately).}
+\label{tab:gamma}
+\centering
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}rccc|cc@{}}
+\toprule
+ & \multicolumn{3}{c|}{$\alpha=0.1$} & \multicolumn{2}{c}{$\alpha=0.4$} \\
+$\gamma$ & PSNR & Flicker & Foreman & Flicker & Foreman \\
+\midrule
+0  & 64.15 & 0.0225 & 0.1282 & 0.0752 & 0.3271 \\
+5  & 63.88 & 0.0014 & 0.0001 & 0.0219 & 0.0531 \\
+\textbf{10} & \textbf{63.77} & \textbf{0.0017} & $\mathbf{<10^{-4}}$ & \textbf{0.0143} & \textbf{0.0099} \\
+20 & 63.65 & 0.0019 & $<10^{-4}$ & 0.0129 & 0.0027 \\
+50 & 63.50 & 0.0022 & $<10^{-4}$ & 0.0124 & 0.0004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Detection is insensitive to the motion discount $\beta$ (Table~\ref{tab:beta}): with $\gamma{=}10$, clip-split $P_E$ varies by at most 0.003 at 0.1~bpp and 0.009 at 0.4~bpp across $\beta\in\{0,\dots,4\}$, and no value differs significantly from $\beta{=}1$ in per-video Wilcoxon tests ($p\ge0.14$). Either temporal term alone captures the gain over HILL (0.328): the static penalty alone ($\beta{=}0$) reaches 0.371, and the motion discount alone ($\gamma{=}0$) 0.370 (Table~\ref{tab:pe}). For this detector the two terms are largely redundant. $\beta$ mainly shapes fidelity: raising it from 0 to 4 moves changes out of flat regions (9.4\% to 4.7\%) and cuts static flicker at 0.4~bpp $3\times$, at a cost of 0.7~dB PSNR. $\beta{=}1$ balances the two.
+
+\begin{table}[!t]
+\caption{Effect of $\beta$ at $\gamma{=}10$. Fidelity: mean of 6 sequences; $P_E$: 20 sequences.}
+\label{tab:beta}
+\centering
+\setlength{\tabcolsep}{3.0pt}
+\footnotesize
+\begin{tabular}{@{}rccc|ccc@{}}
+\toprule
+ & PSNR & Flat & Flicker & \multicolumn{2}{c}{$P_E$ clip split} & $P_E$ LOVO \\
+$\beta$ & 0.1 & 0.1 & 0.4 & 0.1 & 0.4 & 0.1 \\
+\midrule
+0   & 64.32 & 9.4\% & 0.0321 & .371 & .179 & .392 \\
+0.5 & 63.91 & 6.3\% & 0.0198 & .374 & .175 & .405 \\
+\textbf{1} & \textbf{63.77} & \textbf{5.5\%} & \textbf{0.0145} & \textbf{.373} & \textbf{.174} & \textbf{.406} \\
+2   & 63.65 & 5.0\% & 0.0119 & .371 & .172 & .408 \\
+4   & 63.58 & 4.7\% & 0.0110 & .372 & .170 & .399 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two spatio-temporal costs are the hardest to detect at every payload under both protocols, within 0.011 of each other (Table~\ref{tab:pe}). Among the standard image costs, HILL is the strongest at every payload; WOW and S-UNIWARD are close at 0.1~bpp, and S-UNIWARD falls furthest behind at 0.4~bpp. Under the clip split, the proposed cost raises $P_E$ over HILL by 0.045, 0.027 and 0.015 at 0.1, 0.2 and 0.4~bpp, over WOW by 0.077, 0.063 and 0.045, and over S-UNIWARD by 0.070, 0.076 and 0.075; split-to-split standard deviations are at most 0.010. At 0.4~bpp uniform embedding is detected almost perfectly ($P_E{=}0.023$), while the proposed cost keeps 0.174.
+
+A one-sided Wilcoxon signed-rank test compares per-video LOVO $P_E$ over 19 sequences (sign\_irene is excluded: every method, including uniform embedding at 0.4~bpp, gives $P_E{=}0.5$ on it, a failure of the detector to transfer, i.e., cover-source mismatch~\cite{ker2013real}) to test significance across content. The proposed cost is better than WOW and S-UNIWARD at all three payloads ($p\le0.013$; better on 12--15 of 19 sequences), and better than HILL at 0.1 and 0.2~bpp ($p{=}0.003$ and $0.026$) but not significantly at 0.4~bpp ($p{=}0.14$).
+
+\begin{table}[!t]
+\caption{Detection error $P_E$ (higher is more secure), 20 sequences, SPAM-1372 + FLD ensemble.}
+\label{tab:pe}
+\centering
+\setlength{\tabcolsep}{3.4pt}
+\footnotesize
+\begin{tabular}{@{}lccc|ccc@{}}
+\toprule
+ & \multicolumn{3}{c|}{Clip split} & \multicolumn{3}{c}{LOVO} \\
+Method & 0.1 & 0.2 & 0.4 & 0.1 & 0.2 & 0.4 \\
+\midrule
+Uniform~\cite{mielikainen2006lsb}        & .241 & .119 & .023 & .282 & .174 & .085 \\
+HILL~\cite{li2014hill}           & .328 & .248 & .159 & .352 & .273 & .199 \\
+WOW~\cite{holub2012wow}            & .296 & .213 & .129 & .330 & .246 & .175 \\
+S-UNIWARD~\cite{holub2014uniward}      & .303 & .200 & .099 & .332 & .240 & .147 \\
+Adapt., $\gamma{=}0$ & .370 & \textbf{.277} & \textbf{.176} & .397 & .312 & .226 \\
+Proposed       & \textbf{.373} & .275 & .174 & \textbf{.406} & \textbf{.323} & \textbf{.234} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/detection.pdf}
+\caption{Detection error $P_E$ versus payload. (a) Clip split over all 20 sequences (bars: $\pm1$ s.d. over 5 splits). (b), (c) LOVO averaged over 10 static and 9 busy sequences (sign\_irene excluded).}
+\label{fig:pe}
+\end{figure*}
+
+The benefit of the temporal term depends on the scene (Fig.~\ref{fig:pe}). On the 10 static sequences, the image costs are barely harder to detect than uniform embedding, by at most 0.03 (LOVO $P_E$ at 0.1~bpp: HILL 0.249, S-UNIWARD 0.249, WOW 0.217, uniform 0.221); the motion term lifts this to 0.330 and the full cost to 0.349. Adaptive with $\gamma{=}0$ beats HILL on 9 of 10, 7 of 9 and 8 of 8 static sequences at the three payloads (ties excluded). On the 9 busy sequences, texture and motion coincide, so the image costs come closer (0.448, 0.438 and 0.404 for HILL, WOW and S-UNIWARD vs.\ 0.460 at 0.1~bpp). The static penalty has no reliable effect on detectability: under the clip split, $\gamma{=}10$ and $\gamma{=}0$ differ by at most 0.003. Its benefit is the removal of visible temporal artifacts at no cost in security against this detector.
+
+Table~\ref{tab:lit} places the method among representative published video schemes. Their reported numbers are not directly comparable: they differ in domain, payload unit and detector, so the table gives context rather than a ranking. Capacity-oriented schemes such as~\cite{mstafa2016ecc} hide far more (about 2.2 bits per luma pixel) at 40.7~dB PSNR but report no steganalysis. Deep video-in-video hiding~\cite{weng2018conv} carries a whole video, but recovers it only approximately, and a small CNN detects it with 80\% accuracy after 400 leaked training pairs. Compressed-domain STC schemes such as DDCA~\cite{chen2022ddca} are closest in spirit: they report detection accuracies of 0.69--0.88 at 0.05--0.40 bits per nonzero AC coefficient. The detection accuracy of the proposed method, $1-P_E$, is 0.63--0.83 at 0.1--0.4~bpp (clip split), in a different domain and payload unit. Unlike the other schemes, the proposed method returns the exact file and authenticates it.
+
+\begin{table*}[!t]
+\caption{Context: representative published video steganography schemes (reported values; not directly comparable). n/r: not reported; n/s: not specified; acc.: detection accuracy $=1-P_E$ (lower is more secure).}
+\label{tab:lit}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllllc@{}}
+\toprule
+Scheme & Domain & Payload & PSNR (dB) & Steganalysis reported & Exact file + auth. \\
+\midrule
+Mstafa \& Elleithy~\cite{mstafa2016ecc} & DCT, ECC-coded & $\approx$2.2 b/luma pixel (27.5\%) & 40.7 & none & no \\
+Weng \emph{et al.}~\cite{weng2018conv} & CNN, video in video & a full video & n/r & CNN: 80\% acc. (400 pairs) & no (approx.) \\
+DDCA~\cite{chen2022ddca} & H.264 QDCT + STC & 0.05--0.40 b/nonzero AC & n/r & ensemble: 0.69--0.88 acc. & n/s \\
+\textbf{Proposed} & pixel + STC & 0.1--0.4 b/luma pixel & 63.8--56.9 & SPAM + ens.: 0.63--0.83 acc. & yes (AES-GCM) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%=====================================================================
+\section{Future Work}
+\label{sec:future}
+Several directions can extend this work.
+\begin{enumerate}
+\item \textit{Robustness to compression.} The stego video must currently stay lossless, because STC extraction needs exact samples. Carrying the temporal cost into compressed-domain embedding, or adding error-correcting codes, would let the payload survive re-encoding.
+\item \textit{Stronger steganalysis.} Security was measured with SPAM features and an FLD ensemble. Evaluating against rich models~\cite{fridrich2012rich}, CNN detectors~\cite{boroumand2019srnet} and dedicated video steganalyzers would give tighter security estimates.
+\item \textit{Ternary coding.} Ternary multi-layered STCs~\cite{filler2011stc} would reduce the number of changes by about 14--24\% at the tested payloads, raising PSNR by roughly 0.6--1.2~dB, and optimized STC submatrices would bring the coder closer to the rate--distortion bound.
+\item \textit{Scene-adaptive payload.} Static scenes remain the weakest case at high payloads, so the payload could be allocated across scenes according to their motion content.
+\item \textit{Learned temporal costs.} The motion discount and static penalty could be learned, extending cost learning~\cite{huang2024gman} from images to video.
+\item \textit{Wider evaluation.} High-definition sequences, larger datasets and the authors' reference implementations of WOW and S-UNIWARD would strengthen the comparison.
+\end{enumerate}
+
+%=====================================================================
+\section{Conclusion}
+\label{sec:concl}
+Adding a temporal dimension to an image cost makes STC-based video steganography measurably harder to detect. On 20 standard sequences the proposed texture $\times$ motion $\times$ stillness cost is harder to detect than the standard costs HILL, WOW and S-UNIWARD applied frame by frame: by up to 0.045, 0.077 and 0.076 in detection error under a clip split, and by about 0.10 on static scenes under leave-one-video-out testing, where the image costs are barely better than uniform embedding. It remains visually lossless. Relative to the motion term alone, the static penalty removes 92\% of static-region flicker at 0.1~bpp and 81\% at 0.4~bpp. Detection is robust to both weights: clip-split $P_E$ changes by less than 0.01 for $\beta\in[0,4]$, and either temporal term alone captures the gain over HILL. AES-256-GCM with a scrypt + HKDF key schedule provides confidentiality, integrity and keyed message location from one passphrase.
+
+%=====================================================================
+% References checked against publisher / Crossref / IETF / NIST records (Nov. 2026).
+\begin{thebibliography}{99}
+\bibitem{filler2011stc}
+T.~Filler, J.~Judas, and J.~Fridrich, ``Minimizing additive distortion in steganography using syndrome-trellis codes,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~6, no.~3, pp.~920--935, 2011.
+
+\bibitem{holub2012wow}
+V.~Holub and J.~Fridrich, ``Designing steganographic distortion using directional filters,'' in \emph{Proc. IEEE WIFS}, 2012, pp.~234--239.
+
+\bibitem{holub2014uniward}
+V.~Holub, J.~Fridrich, and T.~Denemark, ``Universal distortion function for steganography in an arbitrary domain,'' \emph{EURASIP J. Inf. Security}, vol.~2014, no.~1, 2014.
+
+\bibitem{li2014hill}
+B.~Li, M.~Wang, J.~Huang, and X.~Li, ``A new cost function for spatial image steganography,'' in \emph{Proc. IEEE ICIP}, 2014, pp.~4206--4210.
+
+\bibitem{budhia2006temporal}
+U.~Budhia, D.~Kundur, and T.~Zourntos, ``Digital video steganalysis exploiting statistical visibility in the temporal domain,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~1, no.~4, pp.~502--516, 2006.
+
+\bibitem{huang2024gman}
+D.~Huang, W.~Luo, M.~Liu, W.~Tang, and J.~Huang, ``Steganography embedding cost learning with generative multi-adversarial network,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~19, pp.~15--29, 2024.
+
+\bibitem{mielikainen2006lsb}
+J.~Mielikainen, ``LSB matching revisited,'' \emph{IEEE Signal Process. Lett.}, vol.~13, no.~5, pp.~285--287, 2006.
+
+\bibitem{cao2011mv}
+Y.~Cao, X.~Zhao, D.~Feng, and R.~Sheng, ``Video steganography with perturbed motion estimation,'' in \emph{Proc. Information Hiding}, LNCS 6958, 2011, pp.~193--207.
+
+\bibitem{chen2022ddca}
+Y.~Chen, H.~Wang, K.-K.~R. Choo, P.~He, Z.~Salcic, M.~A. Kaafar, and X.~Zhang, ``DDCA: A distortion drift-based cost assignment method for adaptive video steganography in the transform domain,'' \emph{IEEE Trans. Dependable Secure Comput.}, vol.~19, no.~4, pp.~2405--2420, 2022.
+
+\bibitem{li2023mvcost}
+J.~Li, M.~Zhang, K.~Niu, and X.~Yang, ``Investigation on principles for cost assignment in motion vector-based video steganography,'' \emph{J. Inf. Security Appl.}, vol.~73, art.~103439, 2023.
+
+\bibitem{yang2023hevc}
+L.~Yang, D.~Xu, R.~Wang, and S.~He, ``Adaptive HEVC video steganography based on distortion compensation optimization,'' \emph{J. Inf. Security Appl.}, vol.~73, art.~103442, 2023.
+
+\bibitem{li2025hevcmv}
+J.~Li, M.~Zhang, K.~Niu, Y.~Zhang, Y.~Ke, and X.~Yang, ``High-security HEVC video steganography method using the motion vector prediction index and motion vector difference,'' \emph{Tsinghua Sci. Technol.}, vol.~30, no.~2, pp.~813--829, 2025.
+
+\bibitem{mou2023lfvsn}
+C.~Mou, Y.~Xu, J.~Song, C.~Zhao, B.~Ghanem, and J.~Zhang, ``Large-capacity and flexible video steganography via invertible neural network,'' in \emph{Proc. IEEE/CVF CVPR}, 2023, pp.~22606--22615.
+
+\bibitem{lachner2026survey}
+V.~Lachner and R.~B\"ohme, ``A critical survey on video steganography: Trends, pitfalls, and recommendations,'' \emph{ACM Comput. Surv.}, vol.~58, no.~11, pp.~1--35, 2026.
+
+\bibitem{pevny2010spam}
+T.~Pevn\'y, P.~Bas, and J.~Fridrich, ``Steganalysis by subtractive pixel adjacency matrix,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~5, no.~2, pp.~215--224, 2010.
+
+\bibitem{fridrich2012rich}
+J.~Fridrich and J.~Kodovsk\'y, ``Rich models for steganalysis of digital images,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~7, no.~3, pp.~868--882, 2012.
+
+\bibitem{kodovsky2012ensemble}
+J.~Kodovsk\'y, J.~Fridrich, and V.~Holub, ``Ensemble classifiers for steganalysis of digital media,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~7, no.~2, pp.~432--444, 2012.
+
+\bibitem{boroumand2019srnet}
+M.~Boroumand, M.~Chen, and J.~Fridrich, ``Deep residual network for steganalysis of digital images,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~14, no.~5, pp.~1181--1193, 2019.
+
+\bibitem{wang2014mvsteganalysis}
+K.~Wang, H.~Zhao, and H.~Wang, ``Video steganalysis against motion vector-based steganography by adding or subtracting one motion vector value,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~9, no.~5, pp.~741--751, 2014.
+
+\bibitem{dai2024pu}
+H.~Dai, R.~Wang, D.~Xu, S.~He, and L.~Yang, ``HEVC video steganalysis based on PU maps and multi-scale convolutional residual network,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol.~34, no.~4, pp.~2663--2676, 2024.
+
+\bibitem{ker2013real}
+A.~D. Ker, P.~Bas, R.~B\"ohme, R.~Cogranne, S.~Craver, T.~Filler, J.~Fridrich, and T.~Pevn\'y, ``Moving steganography and steganalysis from the laboratory into the real world,'' in \emph{Proc. 1st ACM Workshop Inf. Hiding Multimedia Security (IH\&MMSec)}, 2013, pp.~45--58.
+
+\bibitem{rfc7914}
+C.~Percival and S.~Josefsson, ``The scrypt password-based key derivation function,'' RFC 7914, 2016.
+
+\bibitem{rfc5869}
+H.~Krawczyk and P.~Eronen, ``HMAC-based extract-and-expand key derivation function (HKDF),'' RFC 5869, 2010.
+
+\bibitem{nist80038d}
+M.~Dworkin, ``Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC,'' NIST SP 800-38D, 2007.
+
+\bibitem{rfc9043}
+M.~Niedermayer, D.~Rice, and J.~Martinez, ``FFV1 video coding format versions 0, 1, and 3,'' RFC 9043, 2021.
+
+\bibitem{xiph}
+Xiph.org Video Test Media (derf's collection). [Online]. Available: \url{https://media.xiph.org/video/derf/}
+
+\bibitem{wang2004ssim}
+Z.~Wang, A.~C. Bovik, H.~R. Sheikh, and E.~P. Simoncelli, ``Image quality assessment: From error visibility to structural similarity,'' \emph{IEEE Trans. Image Process.}, vol.~13, no.~4, pp.~600--612, 2004.
+
+\bibitem{vmaf}
+Z.~Li, A.~Aaron, I.~Katsavounidis, A.~Moorthy, and M.~Manohara, ``Toward a practical perceptual video quality metric,'' Netflix Technology Blog, 2016.
+
+\bibitem{mstafa2016ecc}
+R.~J. Mstafa and K.~M. Elleithy, ``An ECC/DCT-based robust video steganography algorithm for secure data communication,'' \emph{J. Cyber Security and Mobility}, vol.~5, no.~3, pp.~167--194, 2016.
+
+\bibitem{weng2018conv}
+X.~Weng, Y.~Li, L.~Chi, and Y.~Mu, ``Convolutional video steganography with temporal residual modeling,'' arXiv:1806.02941, 2018.
+
+\end{thebibliography}
+
+\end{document}

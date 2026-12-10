@@ -1,0 +1,93 @@
+=====================================================================
+  VSteg - Content-Adaptive Video Steganography (STC + AES-256-GCM)
+  Complete project: program, desktop app, experiments, results, paper
+=====================================================================
+
+WHAT IS THIS?
+  A program that hides any file inside a video. The video looks the same,
+  detection software finds it hard to spot, and only someone with the
+  password can get the file back.
+
+---------------------------------------------------------------------
+QUICK START (Windows)
+---------------------------------------------------------------------
+  1. Install Python 3.10+ (python.org, tick "Add python.exe to PATH").
+  2. Install ffmpeg ("full" build from gyan.dev) and add its bin folder
+     to PATH.
+  3. Double-click INSTALL.bat      (only once)
+  4. Double-click VSteg.bat        (opens the app)
+
+---------------------------------------------------------------------
+WHAT EACH FILE AND FOLDER IS
+---------------------------------------------------------------------
+  START_HERE.txt          this guide
+  PAPER.pdf               the IEEE conference paper (final version)
+  README.md               full technical documentation
+
+  -- Run these by double-clicking --
+  VSteg.bat               opens the desktop app (hide / extract files)
+  INSTALL.bat             installs the Python packages (run once)
+  RUN_COMPARISON.bat      re-runs the comparison with WOW and S-UNIWARD
+  RUN_BETA_SWEEP.bat      re-runs the beta (motion discount) test
+
+  -- The program --
+  vsteg\                  the program's code (you never need to open it)
+      core.py             hiding and recovering files
+      costs.py            YOUR METHOD: where it is safe to change pixels
+      stc.py              Syndrome-Trellis Codes (the hiding algorithm)
+      crypto.py           AES-256-GCM encryption and passwords
+      gui.py              the desktop app
+      video_io.py         reading and writing video (uses ffmpeg)
+  tests\                  automatic tests (python -m pytest tests)
+  eval.py                 measures picture quality (PSNR, SSIM, VMAF...)
+  steg_detect.py          measures security (detection test)
+  collect_beta.py         helper used by RUN_BETA_SWEEP.bat
+  requirements.txt        list of Python packages
+
+  -- The paper --
+  paper\paper.tex         LaTeX source (upload the paper folder to Overleaf)
+  paper\paper.pdf         compiled paper
+  paper\IEEEtran.cls      IEEE template
+  paper\figures\          the two figures used in the paper
+
+  -- Figures --
+  figures\                architecture diagrams and the detection chart,
+                          in PDF (for papers), PNG (for slides/Word), SVG
+
+  -- All experimental results --
+  results_real\           picture quality, first 6-video benchmark
+      final_fidelity.csv            averages for each method  <- USED IN PAPER
+      proposed_gamma10_per_video.csv  your final method, per video
+      all_clips.csv / mean_over_clips.csv  first benchmark (gamma = 0)
+  results_gamma\          gamma (static penalty) test   <- PAPER TABLE III
+      gamma_sweep.csv
+  results_beta\           beta (motion discount) test   <- PAPER TABLE IV
+      beta_fidelity.csv, pe_beta.csv, pe_folds_beta.csv
+  results_baselines\      comparison with HILL, WOW, S-UNIWARD
+      pe.csv                        detection, all 6 methods <- PAPER TABLE V
+      pe_folds.csv                  detection for each video
+      fidelity_all_methods.csv      quality, all 6 methods  <- PAPER TABLE II
+      metrics_<video>.csv           WOW / S-UNIWARD quality per video
+  results_detect_20\      20-video detection run (before WOW/S-UNIWARD)
+  results_detect_real\    first 6-video detection run (earlier, smaller)
+  results_synthetic_demo\ first test on a synthetic video (development only)
+  docs\                   screenshots of the desktop app
+
+---------------------------------------------------------------------
+NOT INCLUDED
+---------------------------------------------------------------------
+  The test videos (about 1.3 GB). They are free from
+  https://media.xiph.org/video/derf/  (the *_cif.y4m files).
+  Put them in a folder called "videos" next to this file.
+  Used: akiyo bowing bus coastguard container deadline flower football
+        foreman hall_monitor mobile mother_daughter news paris sign_irene
+        silent stefan students tempete waterfall
+
+---------------------------------------------------------------------
+IMPORTANT
+---------------------------------------------------------------------
+  * Keep a stego video exactly as it is. Converting, trimming or
+    uploading it to WhatsApp / YouTube destroys the hidden file.
+  * There is no password recovery.
+  * Videos made with the very first version (before the app) cannot be
+    opened by this version; hide the file again.

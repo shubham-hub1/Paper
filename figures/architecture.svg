@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="684" viewBox="-12 0 1420 684" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#3d3c39"/></marker>
+<style>.t{font-size:21px;font-weight:700;fill:#0b0b0b;text-anchor:middle}
+.s{font-size:17px;fill:#3d3c39;text-anchor:middle} .s2{font-size:17px;fill:#3d3c39}
+.l{font-size:17px;fill:#0b0b0b} .h{font-size:21px;font-weight:700;fill:#0b0b0b}</style></defs>
+<rect x="-12" width="1420" height="684" fill="#fff"/>
+<rect x="20" y="22" width="150" height="74" rx="37.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="95.0" y="66.0" class="t">Secret file</text>
+<rect x="410" y="22" width="190" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="505.0" y="54" class="t">Encrypt</text>
+<text x="505.0" y="78" class="s">zlib + AES-256-GCM</text>
+<path d="M170,59 L407,59" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="20" y="150" width="150" height="74" rx="37.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="95.0" y="194.0" class="t">Passphrase</text>
+<rect x="410" y="150" width="190" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="505.0" y="182" class="t">Key derivation</text>
+<text x="505.0" y="206" class="s">scrypt + HKDF-SHA256</text>
+<rect x="650" y="150" width="180" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="740.0" y="182" class="t">Header (28 B)</text>
+<text x="740.0" y="206" class="s">salt ‖ len ‖ K, masked</text>
+<path d="M170,187 L407,187" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M505.0,150 L505.0,99" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="495.0" y="128" class="l" text-anchor="end">AES key</text>
+<path d="M600,187 L647,187" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="625" y="142" class="l" text-anchor="middle">locator key</text>
+<rect x="20" y="292" width="150" height="74" rx="37.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="95.0" y="336.0" class="t">Cover video</text>
+<rect x="200" y="292" width="190" height="74" rx="9" fill="#f3f2ef" stroke="#8a8984" stroke-width="1.6"/>
+<text x="295.0" y="324" class="t">Decode luma Y</text>
+<text x="295.0" y="348" class="s">ffmpeg, yuv420p</text>
+<rect x="410" y="292" width="190" height="74" rx="9" fill="#fdeee3" stroke="#eb6834" stroke-width="3.0"/>
+<text x="505.0" y="324" class="t">Cost map ρ</text>
+<text x="505.0" y="348" class="s">Eq. (3)</text>
+<rect x="620" y="292" width="190" height="74" rx="9" fill="#ecf7f1" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="715.0" y="324" class="t">Permute</text>
+<text x="715.0" y="348" class="s">key-seeded order</text>
+<rect x="830" y="292" width="190" height="74" rx="9" fill="#ecf7f1" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="925.0" y="324" class="t">STC encoder</text>
+<text x="925.0" y="348" class="s">h = 10, ±1 changes</text>
+<rect x="1040" y="292" width="190" height="74" rx="9" fill="#f3f2ef" stroke="#8a8984" stroke-width="1.6"/>
+<text x="1135.0" y="324" class="t">Write FFV1</text>
+<text x="1135.0" y="348" class="s">lossless</text>
+<rect x="1254" y="292" width="140" height="74" rx="37.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="1324.0" y="336.0" class="t">Stego video</text>
+<path d="M170,329 L197,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M390,329 L407,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M600,329 L617,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M810,329 L827,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M1020,329 L1037,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M1230,329 L1251,329" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M600,59 L975,59 L975,289" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="800" y="49" class="l" text-anchor="middle">packet: nonce ‖ ciphertext ‖ tag</text>
+<text x="985" y="262" class="l" text-anchor="start">frames 1…K</text>
+<path d="M830,187 L890,187 L890,289" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="880" y="262" class="l" text-anchor="end">frame 0</text>
+<path d="M505.0,224 L505.0,250 L715.0,250 L715.0,289" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="610.0" y="242" class="l" text-anchor="middle">path seed</text>
+<path d="M295.0,366 L295.0,396 L1135.0,396 L1135.0,369" fill="none" stroke="#3d3c39" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#ah)"/>
+<text x="715.0" y="420" class="s2" text-anchor="middle">chroma and audio copied unchanged</text>
+<path d="M1324,366 L1324,567 L1233,567" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<text x="1334" y="472.5" class="s2" text-anchor="start">lossless</text>
+<text x="1334" y="492.5" class="s2" text-anchor="start">transfer</text>
+<rect x="1040" y="530" width="190" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="1135.0" y="562" class="t">Read header</text>
+<text x="1135.0" y="586" class="s">frame 0, locator key</text>
+<rect x="830" y="530" width="190" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="925.0" y="562" class="t">Derive keys</text>
+<text x="925.0" y="586" class="s">salt → AES key, seed</text>
+<rect x="620" y="530" width="190" height="74" rx="9" fill="#ecf7f1" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="715.0" y="562" class="t">Permute</text>
+<text x="715.0" y="586" class="s">same order</text>
+<rect x="410" y="530" width="190" height="74" rx="9" fill="#ecf7f1" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="505.0" y="562" class="t">STC syndrome</text>
+<text x="505.0" y="586" class="s">m = Hy, no costs</text>
+<rect x="200" y="530" width="190" height="74" rx="9" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="295.0" y="562" class="t">Decrypt + verify</text>
+<text x="295.0" y="586" class="s">AES-256-GCM</text>
+<path d="M1040,567 L1023,567" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M830,567 L813,567" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M620,567 L603,567" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M410,567 L393,567" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M20,187 L4,187 L4,478 L925.0,478 L925.0,527" fill="none" stroke="#3d3c39" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#ah)"/>
+<path d="M925.0,478 L1135.0,478 L1135.0,527" fill="none" stroke="#3d3c39" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#ah)"/>
+<text x="30" y="470" class="s2" text-anchor="start">same passphrase at the receiver</text>
+<rect x="20" y="516" width="140" height="46" rx="23.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="90.0" y="546.0" class="t">Secret file</text>
+<rect x="20" y="572" width="140" height="46" rx="23.0" fill="#fff" stroke="#0b0b0b" stroke-width="1.6"/>
+<text x="90.0" y="602.0" class="t">Rejected</text>
+<path d="M200,567 L180,567 L180,539 L163,539" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<path d="M180,567 L180,595 L163,595" fill="none" stroke="#3d3c39" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="200" y="650" width="30" height="20" rx="4" fill="#fdeee3" stroke="#eb6834" stroke-width="3.0"/>
+<text x="242" y="666" class="s2" text-anchor="start">proposed cost</text>
+<rect x="450" y="650" width="30" height="20" rx="4" fill="#eef3fb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="492" y="666" class="s2" text-anchor="start">cryptography</text>
+<rect x="700" y="650" width="30" height="20" rx="4" fill="#ecf7f1" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="742" y="666" class="s2" text-anchor="start">STC embedding</text>
+<rect x="950" y="650" width="30" height="20" rx="4" fill="#f3f2ef" stroke="#8a8984" stroke-width="1.6"/>
+<text x="992" y="666" class="s2" text-anchor="start">video I/O</text>
+</svg>
